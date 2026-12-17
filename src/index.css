@@ -1,0 +1,63 @@
+@import "tailwindcss";
+@import "./styles/newspaper.css";
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+
+  .app-shell {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .preview-viewport {
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    display: block !important;
+  }
+
+  #newspaper-print-root {
+    display: block !important;
+    gap: 0 !important;
+  }
+
+  .newspaper-page-scale-slot {
+    width: auto !important;
+    height: auto !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+  }
+
+  .newspaper-page-scaler {
+    width: auto !important;
+    height: auto !important;
+    transform: none !important;
+  }
+
+  .newspaper-page {
+    box-shadow: none !important;
+    margin: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
