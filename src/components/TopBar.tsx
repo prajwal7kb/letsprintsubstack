@@ -8,11 +8,14 @@ import {
   Newspaper,
   Printer,
   Share2,
+  SlidersHorizontal,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 
 interface TopBarProps {
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
   urlInput: string;
   onUrlChange: (val: string) => void;
   onGenerate: (e: React.FormEvent) => void;
@@ -32,6 +35,8 @@ interface TopBarProps {
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
+  sidebarOpen,
+  onToggleSidebar,
   urlInput,
   onUrlChange,
   onGenerate,
@@ -53,7 +58,19 @@ export const TopBar: React.FC<TopBarProps> = ({
     <header className="no-print h-14 shrink-0 border-b border-neutral-200 bg-white px-4 flex items-center justify-between gap-3 z-30">
       {/* Brand */}
       <div className="flex items-center gap-2.5 shrink-0">
-        <div className="w-8 h-8 rounded-md bg-neutral-900 text-white flex items-center justify-center">
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          title={sidebarOpen ? 'Hide controls' : 'Show controls'}
+          className={`w-8 h-8 rounded-md border flex items-center justify-center cursor-pointer ${
+            sidebarOpen
+              ? 'bg-neutral-900 border-neutral-900 text-white'
+              : 'bg-white border-neutral-300 text-neutral-700 hover:bg-neutral-50'
+          }`}
+        >
+          <SlidersHorizontal className="w-4 h-4" />
+        </button>
+        <div className="w-8 h-8 rounded-md bg-neutral-900 text-white hidden sm:flex items-center justify-center">
           <Newspaper className="w-4 h-4" />
         </div>
         <div className="leading-tight hidden sm:block">
