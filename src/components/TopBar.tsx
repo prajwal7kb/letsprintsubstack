@@ -153,9 +153,8 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button
           type="button"
-          disabled={!hasArticle}
           onClick={onOpenShare}
-          className="h-9 px-3 rounded-md border border-neutral-300 bg-white text-neutral-800 text-xs font-medium hover:bg-neutral-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-3 rounded-md border border-neutral-300 bg-white text-neutral-800 text-xs font-medium hover:bg-neutral-50 inline-flex items-center gap-1.5 cursor-pointer"
         >
           <Share2 className="w-3.5 h-3.5" />
           <span className="hidden lg:inline">Share</span>

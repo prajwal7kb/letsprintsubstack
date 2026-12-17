@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config, ROOT_DIR } from './config.js';
 import { fetchRouter } from './routes/fetch.js';
+import { shareRouter } from './routes/share.js';
 
 const app = express();
 
@@ -19,6 +20,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api', fetchRouter);
+app.use('/api', shareRouter);
 
 const distDir = path.join(ROOT_DIR, 'dist');
 if (fs.existsSync(distDir)) {
