@@ -22,7 +22,7 @@ Thumbs.db
 desktop.ini
 
 # Local share data and caches
-server/data/
-data/
+/server/data/
+/data/
 .cache/
 .tmp/
