@@ -1,18 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import type {
-  Annotation,
-  AnnotationState,
-  ArticleData,
-  LayoutSettings,
-  ReaderId,
-  ShareBundle,
-} from './types/newspaper';
+import type { ArticleData, LayoutSettings, ShareBundle } from './types/newspaper';
 import { createDefaultSettings } from './data/presets';
-import {
-  createDefaultAnnotationState,
-  extractSelectionAnchor,
-} from './utils/annotations';
-import { fetchShareByIdOrUrl, mergeShareAnnotationsIntoState } from './utils/sharing';
+import { fetchShareByIdOrUrl } from './utils/sharing';
 import { paginateArticle, type PaginatedPage } from './utils/paginator';
 import {
   buildExportHtmlDocument,
@@ -21,11 +10,6 @@ import {
 import { TopBar } from './components/TopBar';
 import { ControlSidebar } from './components/ControlSidebar';
 import { NewspaperPreview } from './components/NewspaperPreview';
-import { AnnotationPanel } from './components/AnnotationPanel';
-import {
-  AnnotationPopover,
-  type PopoverDraft,
-} from './components/AnnotationPopover';
 import { ShareModal } from './components/ShareModal';
 
 export default function App() {
@@ -33,9 +17,6 @@ export default function App() {
   const [urlInput, setUrlInput] = useState('');
   const [article, setArticle] = useState<ArticleData | null>(null);
   const [settings, setSettings] = useState<LayoutSettings>(() => createDefaultSettings());
-  const [annotations, setAnnotations] = useState<AnnotationState>(() =>
-    createDefaultAnnotationState()
-  );
 
   const [pages, setPages] = useState<PaginatedPage[]>([]);
   const [isFetching, setIsFetching] = useState(false);
@@ -45,19 +26,13 @@ export default function App() {
   const [zoom, setZoom] = useState(0.75);
   const [fitMode, setFitMode] = useState(true);
   const [isExporting, setIsExporting] = useState<'pdf' | 'png' | null>(null);
-  const [popoverDraft, setPopoverDraft] = useState<PopoverDraft | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [resizeTick, setResizeTick] = useState(0);
 
-  const loadFullShareBundle = useCallback((bundle: ShareBundle) => {
+  const loadShareBundle = useCallback((bundle: ShareBundle) => {
     setArticle(bundle.article);
     setUrlInput(bundle.article.url);
     setSettings(bundle.settings);
-    setAnnotations((prev) => ({
-      ...prev,
-      readers: bundle.readers || prev.readers,
-      readersNote: bundle.readersNote || prev.readersNote,
-      items: Array.isArray(bundle.annotations) ? bundle.annotations : [],
-    }));
     setError(null);
   }, []);
 
@@ -69,7 +44,7 @@ export default function App() {
     setIsFetching(true);
     fetchShareByIdOrUrl(shareId)
       .then((bundle) => {
-        loadFullShareBundle(bundle);
+        loadShareBundle(bundle);
       })
       .catch((err) => {
         setError(
@@ -79,7 +54,23 @@ export default function App() {
       .finally(() => {
         setIsFetching(false);
       });
-  }, [loadFullShareBundle]);
+  }, [loadShareBundle]);
+
+  // Trigger debounced repagination on window resize
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onResize = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        setResizeTick((t) => t + 1);
+      }, 180);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,7 +94,6 @@ export default function App() {
       const fetched: ArticleData = data.article;
       setArticle(fetched);
       setUrlInput(fetched.url);
-      setAnnotations(createDefaultAnnotationState());
       setSettings((prev) => ({
         ...prev,
         masthead: {
@@ -125,7 +115,7 @@ export default function App() {
     }
   };
 
-  // Debounced live pagination on any article, layout, or annotation change
+  // Debounced live pagination on any article, layout setting, or window resize change
   useEffect(() => {
     if (!article) {
       setPages([]);
@@ -139,11 +129,6 @@ export default function App() {
       paginateArticle({
         article,
         settings,
-        annotations: annotations.items,
-        readers: annotations.readers,
-        readersNote: annotations.readersNote,
-        displayMode: annotations.displayMode,
-        includeAnnotations: annotations.includeInExport,
       })
         .then((nextPages) => {
           if (!cancelled) {
@@ -153,13 +138,13 @@ export default function App() {
         .finally(() => {
           if (!cancelled) setIsPaginating(false);
         });
-    }, 120);
+    }, 100);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [article, settings, annotations]);
+  }, [article, settings, resizeTick]);
 
   const handleFitZoom = useCallback((fitZoom: number) => {
     setZoom(fitZoom);
@@ -173,107 +158,6 @@ export default function App() {
   const handleZoomOut = () => {
     setFitMode(false);
     setZoom((z) => Math.max(0.25, Number((z - 0.1).toFixed(2))));
-  };
-
-  const handleTextSelected = () => {
-    if (!article) return;
-    const anchor = extractSelectionAnchor();
-    if (!anchor) return;
-    setPopoverDraft({
-      mode: 'create',
-      blockId: anchor.blockId,
-      startOffset: anchor.startOffset,
-      endOffset: anchor.endOffset,
-      quote: anchor.quote,
-      rect: {
-        top: anchor.rect.top,
-        left: anchor.rect.left,
-        width: anchor.rect.width,
-        bottom: anchor.rect.bottom,
-      },
-    });
-  };
-
-  const handleHighlightClick = (annotationIds: string[], rect: DOMRect) => {
-    const matched = annotations.items.filter((a) => annotationIds.includes(a.id));
-    if (matched.length === 0) return;
-    setPopoverDraft({
-      mode: 'edit',
-      annotations: matched,
-      rect: {
-        top: rect.top,
-        left: rect.left,
-        width: rect.width,
-        bottom: rect.bottom,
-      },
-    });
-  };
-
-  const handleCreateAnnotation = (payload: {
-    readerId: ReaderId;
-    blockId: string;
-    startOffset: number;
-    endOffset: number;
-    quote: string;
-    note: string;
-  }) => {
-    const now = new Date().toISOString();
-    const id =
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `ann-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-    const created: Annotation = {
-      id,
-      readerId: payload.readerId,
-      blockId: payload.blockId,
-      startOffset: payload.startOffset,
-      endOffset: payload.endOffset,
-      quote: payload.quote,
-      note: payload.note,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    setAnnotations((prev) => ({
-      ...prev,
-      includeInExport: true,
-      items: [...prev.items, created],
-    }));
-    window.getSelection()?.removeAllRanges();
-    setPopoverDraft(null);
-  };
-
-  const handleUpdateAnnotation = (id: string, note: string) => {
-    const now = new Date().toISOString();
-    setAnnotations((prev) => ({
-      ...prev,
-      items: prev.items.map((item) =>
-        item.id === id ? { ...item, note, updatedAt: now } : item
-      ),
-    }));
-    setPopoverDraft((prev) =>
-      prev?.mode === 'edit'
-        ? {
-            ...prev,
-            annotations: prev.annotations.map((a) =>
-              a.id === id ? { ...a, note, updatedAt: now } : a
-            ),
-          }
-        : prev
-    );
-  };
-
-  const handleDeleteAnnotation = (id: string) => {
-    setAnnotations((prev) => ({
-      ...prev,
-      items: prev.items.filter((item) => item.id !== id),
-    }));
-    setPopoverDraft((prev) => {
-      if (prev?.mode !== 'edit') return prev;
-      const remaining = prev.annotations.filter((a) => a.id !== id);
-      return remaining.length > 0 ? { ...prev, annotations: remaining } : null;
-    });
   };
 
   const handlePrint = () => {
@@ -353,13 +237,7 @@ export default function App() {
           settings={settings}
           onChange={setSettings}
           isOpen={sidebarOpen}
-        >
-          <AnnotationPanel
-            state={annotations}
-            onChange={setAnnotations}
-            hasArticle={Boolean(article)}
-          />
-        </ControlSidebar>
+        />
 
         <NewspaperPreview
           article={article}
@@ -368,43 +246,18 @@ export default function App() {
           isFetching={isFetching}
           error={error}
           settings={settings}
-          readers={annotations.readers}
-          readersNote={annotations.readersNote}
-          displayMode={annotations.displayMode}
-          includeAnnotations={annotations.includeInExport}
           zoom={zoom}
           fitMode={fitMode}
           onFitZoomComputed={handleFitZoom}
-          onTextSelected={handleTextSelected}
-          onHighlightClick={handleHighlightClick}
         />
       </div>
-
-      <AnnotationPopover
-        draft={popoverDraft}
-        activeReaderId={annotations.activeReaderId}
-        readers={annotations.readers}
-        onSwitchReader={(rid) =>
-          setAnnotations((prev) => ({ ...prev, activeReaderId: rid }))
-        }
-        onCreate={handleCreateAnnotation}
-        onUpdate={handleUpdateAnnotation}
-        onDelete={handleDeleteAnnotation}
-        onClose={() => setPopoverDraft(null)}
-      />
 
       <ShareModal
         isOpen={shareModalOpen}
         onClose={() => setShareModalOpen(false)}
         article={article}
         settings={settings}
-        annotations={annotations}
-        onLoadFullBundle={loadFullShareBundle}
-        onMergeBundle={(incoming) => {
-          const result = mergeShareAnnotationsIntoState(annotations, incoming);
-          setAnnotations(result.nextState);
-          return result.stats;
-        }}
+        onLoadBundle={loadShareBundle}
       />
     </div>
   );

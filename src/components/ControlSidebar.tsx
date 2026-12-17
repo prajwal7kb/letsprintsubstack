@@ -1,18 +1,19 @@
 import React, { useRef, useState } from 'react';
 import {
   BookmarkPlus,
+  Check,
   ChevronDown,
   ChevronRight,
+  Columns3,
   Download,
+  FileSpreadsheet,
+  Image as ImageIcon,
   Palette,
   Sliders,
+  Sparkles,
   Trash2,
   Type,
   Upload,
-  Columns3,
-  Image as ImageIcon,
-  FileSpreadsheet,
-  Sparkles,
 } from 'lucide-react';
 import type {
   ColumnRuleStyle,
@@ -35,7 +36,6 @@ interface ControlSidebarProps {
   settings: LayoutSettings;
   onChange: React.Dispatch<React.SetStateAction<LayoutSettings>>;
   isOpen: boolean;
-  children?: React.ReactNode;
 }
 
 interface SectionProps {
@@ -78,7 +78,6 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
   settings,
   onChange,
   isOpen,
-  children,
 }) => {
   const [customPresets, setCustomPresets] = useState<PresetDefinition[]>(() =>
     loadCustomPresets()
@@ -96,13 +95,25 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
   const handleSaveCustomPreset = () => {
     const name = newPresetName.trim();
     if (!name) return;
-    const { presetId: _pid, masthead: _m, ...rest } = settings;
     const newPreset: PresetDefinition = {
       id: `custom-${Date.now()}`,
       name,
       description: 'Custom saved preset',
       isCustom: true,
-      settings: structuredClone(rest),
+      settings: {
+        columns: settings.columns,
+        columnGap: settings.columnGap,
+        columnRule: structuredClone(settings.columnRule),
+        fonts: structuredClone(settings.fonts),
+        typography: structuredClone(settings.typography),
+        colors: structuredClone(settings.colors),
+        images: structuredClone(settings.images),
+        toggles: {
+          dropCap: settings.toggles.dropCap,
+          pullQuotes: settings.toggles.pullQuotes,
+          hyphenation: settings.toggles.hyphenation,
+        },
+      },
     };
     const next = [...customPresets, newPreset];
     setCustomPresets(next);
@@ -120,7 +131,6 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
   };
 
   const handleExportPresetsJson = () => {
-    const { presetId: _pid, masthead: _m, ...currentRest } = settings;
     const payload = {
       version: 1,
       activePreset: {
@@ -128,7 +138,20 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
         name: 'Exported Layout Preset',
         description: 'Exported from letsprintsubstack',
         isCustom: true,
-        settings: currentRest,
+        settings: {
+          columns: settings.columns,
+          columnGap: settings.columnGap,
+          columnRule: settings.columnRule,
+          fonts: settings.fonts,
+          typography: settings.typography,
+          colors: settings.colors,
+          images: settings.images,
+          toggles: {
+            dropCap: settings.toggles.dropCap,
+            pullQuotes: settings.toggles.pullQuotes,
+            hyphenation: settings.toggles.hyphenation,
+          },
+        },
       },
       customPresets,
     };
@@ -217,16 +240,13 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
 
   return (
     <aside className="no-print w-80 shrink-0 border-r border-neutral-200 bg-white overflow-y-auto h-full select-none">
-      {/* Stage 4 Annotations Slot */}
-      {children}
-
       {/* 1. Presets */}
       <AccordionSection
         title="Presets"
         icon={<Sparkles className="w-3.5 h-3.5 text-amber-700" />}
         defaultOpen
       >
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-2">
           {BUILTIN_PRESETS.map((preset) => {
             const active = settings.presetId === preset.id;
             return (
@@ -237,23 +257,33 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
                 title={preset.description}
                 className={`text-left px-2.5 py-2 rounded-md border text-xs transition cursor-pointer ${
                   active
-                    ? 'border-neutral-900 bg-neutral-900 text-white shadow-xs'
-                    : 'border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-800'
+                    ? 'border-amber-700 bg-amber-50 text-neutral-950 ring-1 ring-amber-700/30 shadow-xs'
+                    : 'border-neutral-300 bg-white text-neutral-900 hover:border-neutral-400 hover:bg-neutral-50'
                 }`}
               >
-                <div className="font-medium leading-tight">{preset.name}</div>
-                <div className="flex items-center gap-1 mt-1.5">
+                <div className="flex items-start justify-between gap-1">
+                  <span className="font-semibold leading-tight text-neutral-900">
+                    {preset.name}
+                  </span>
+                  {active && (
+                    <Check className="w-3.5 h-3.5 text-amber-800 shrink-0 mt-0.5" />
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 mt-2">
                   <span
-                    className="w-3 h-3 rounded-full border border-black/15"
+                    className="w-3.5 h-3.5 rounded-full border border-neutral-400 ring-1 ring-white"
                     style={{ backgroundColor: preset.settings.colors.paper }}
+                    title="Paper color"
                   />
                   <span
-                    className="w-3 h-3 rounded-full border border-black/15"
+                    className="w-3.5 h-3.5 rounded-full border border-neutral-400 ring-1 ring-white"
                     style={{ backgroundColor: preset.settings.colors.ink }}
+                    title="Ink color"
                   />
                   <span
-                    className="w-3 h-3 rounded-full border border-black/15"
+                    className="w-3.5 h-3.5 rounded-full border border-neutral-400 ring-1 ring-white"
                     style={{ backgroundColor: preset.settings.colors.accent }}
+                    title="Accent color"
                   />
                 </div>
               </button>
@@ -290,8 +320,8 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
                   key={cp.id}
                   className={`flex items-center justify-between rounded px-2 py-1 text-xs border ${
                     settings.presetId === cp.id
-                      ? 'border-neutral-900 bg-neutral-100 font-medium'
-                      : 'border-neutral-200 bg-white'
+                      ? 'border-amber-700 bg-amber-50 font-semibold text-neutral-950'
+                      : 'border-neutral-200 bg-white text-neutral-800'
                   }`}
                 >
                   <button
@@ -496,7 +526,6 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
             </div>
           )}
 
-          {/* Orientation */}
           <div className="grid grid-cols-2 gap-1.5">
             {(['portrait', 'landscape'] as const).map((ori) => (
               <button
@@ -514,7 +543,6 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
             ))}
           </div>
 
-          {/* Margins */}
           <div className="pt-1 space-y-2">
             <div className="text-[11px] font-medium text-neutral-600">Margins</div>
             {(['top', 'bottom', 'left', 'right'] as const).map((side) => (
@@ -875,6 +903,7 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
       <AccordionSection
         title="Images"
         icon={<ImageIcon className="w-3.5 h-3.5 text-neutral-500" />}
+        defaultOpen
       >
         <div className="space-y-2.5">
           <label className="flex items-center justify-between text-xs text-neutral-700 cursor-pointer">
