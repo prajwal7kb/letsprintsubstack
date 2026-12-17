@@ -5,12 +5,14 @@ import type {
   ArticleData,
   LayoutSettings,
   ReaderId,
+  ShareBundle,
 } from './types/newspaper';
 import { createDefaultSettings } from './data/presets';
 import {
   createDefaultAnnotationState,
   extractSelectionAnchor,
 } from './utils/annotations';
+import { fetchShareByIdOrUrl, mergeShareAnnotationsIntoState } from './utils/sharing';
 import { paginateArticle, type PaginatedPage } from './utils/paginator';
 import { TopBar } from './components/TopBar';
 import { ControlSidebar } from './components/ControlSidebar';
@@ -20,6 +22,7 @@ import {
   AnnotationPopover,
   type PopoverDraft,
 } from './components/AnnotationPopover';
+import { ShareModal } from './components/ShareModal';
 
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -39,6 +42,40 @@ export default function App() {
   const [fitMode, setFitMode] = useState(true);
   const [isExporting, setIsExporting] = useState<'pdf' | 'png' | null>(null);
   const [popoverDraft, setPopoverDraft] = useState<PopoverDraft | null>(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+
+  const loadFullShareBundle = useCallback((bundle: ShareBundle) => {
+    setArticle(bundle.article);
+    setUrlInput(bundle.article.url);
+    setSettings(bundle.settings);
+    setAnnotations((prev) => ({
+      ...prev,
+      readers: bundle.readers || prev.readers,
+      readersNote: bundle.readersNote || prev.readersNote,
+      items: Array.isArray(bundle.annotations) ? bundle.annotations : [],
+    }));
+    setError(null);
+  }, []);
+
+  // Auto-load ?share={id} when opening a shared link
+  useEffect(() => {
+    const shareId = new URLSearchParams(window.location.search).get('share');
+    if (!shareId) return;
+
+    setIsFetching(true);
+    fetchShareByIdOrUrl(shareId)
+      .then((bundle) => {
+        loadFullShareBundle(bundle);
+      })
+      .catch((err) => {
+        setError(
+          err instanceof Error ? err.message : 'Could not load shared newspaper link.'
+        );
+      })
+      .finally(() => {
+        setIsFetching(false);
+      });
+  }, [loadFullShareBundle]);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -251,7 +288,7 @@ export default function App() {
         onZoomIn={handleZoomIn}
         onZoomOut={handleZoomOut}
         onToggleFit={() => setFitMode((f) => !f)}
-        onOpenShare={() => {}}
+        onOpenShare={() => setShareModalOpen(true)}
         onDownloadPdf={() => {
           setIsExporting(null);
         }}
@@ -305,6 +342,20 @@ export default function App() {
         onUpdate={handleUpdateAnnotation}
         onDelete={handleDeleteAnnotation}
         onClose={() => setPopoverDraft(null)}
+      />
+
+      <ShareModal
+        isOpen={shareModalOpen}
+        onClose={() => setShareModalOpen(false)}
+        article={article}
+        settings={settings}
+        annotations={annotations}
+        onLoadFullBundle={loadFullShareBundle}
+        onMergeBundle={(incoming) => {
+          const result = mergeShareAnnotationsIntoState(annotations, incoming);
+          setAnnotations(result.nextState);
+          return result.stats;
+        }}
       />
     </div>
   );
