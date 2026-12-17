@@ -5,6 +5,7 @@ import path from 'node:path';
 import { config, ROOT_DIR } from './config.js';
 import { fetchRouter } from './routes/fetch.js';
 import { shareRouter } from './routes/share.js';
+import { exportRouter } from './routes/export.js';
 
 const app = express();
 
@@ -13,7 +14,7 @@ app.use(
     origin: config.clientOrigin,
   })
 );
-app.use(express.json({ limit: '25mb' }));
+app.use(express.json({ limit: '50mb' }));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'letsprintsubstack' });
@@ -21,6 +22,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api', fetchRouter);
 app.use('/api', shareRouter);
+app.use('/api', exportRouter);
 
 const distDir = path.join(ROOT_DIR, 'dist');
 if (fs.existsSync(distDir)) {
@@ -32,5 +34,5 @@ if (fs.existsSync(distDir)) {
 }
 
 app.listen(config.port, () => {
-  console.log(`letsprintsubstack server running on http://localhost:${config.port}`);
+  console.log(`Server listening on ${config.port}`);
 });

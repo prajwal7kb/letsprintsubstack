@@ -14,6 +14,10 @@ import {
 } from './utils/annotations';
 import { fetchShareByIdOrUrl, mergeShareAnnotationsIntoState } from './utils/sharing';
 import { paginateArticle, type PaginatedPage } from './utils/paginator';
+import {
+  buildExportHtmlDocument,
+  injectDynamicPageRuleForPrint,
+} from './utils/printDocument';
 import { TopBar } from './components/TopBar';
 import { ControlSidebar } from './components/ControlSidebar';
 import { NewspaperPreview } from './components/NewspaperPreview';
@@ -272,6 +276,55 @@ export default function App() {
     });
   };
 
+  const handlePrint = () => {
+    injectDynamicPageRuleForPrint(settings);
+    window.print();
+  };
+
+  const handleExport = async (kind: 'pdf' | 'png') => {
+    if (!article) return;
+    setIsExporting(kind);
+    setError(null);
+    try {
+      const { html, widthMm, heightMm } = buildExportHtmlDocument(settings);
+      const res = await fetch(`/api/export/${kind}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          html,
+          widthMm,
+          heightMm,
+          filename: article.title,
+        }),
+      });
+
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => null);
+        throw new Error(errBody?.error || `Failed to export ${kind.toUpperCase()}.`);
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const slug =
+        article.title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+          .slice(0, 60) || 'letsprintsubstack';
+      a.href = url;
+      a.download = `${slug}.${kind}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : `Export ${kind.toUpperCase()} failed.`
+      );
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
   return (
     <div className="app-shell h-screen w-screen flex flex-col overflow-hidden bg-neutral-100">
       <TopBar
@@ -289,13 +342,9 @@ export default function App() {
         onZoomOut={handleZoomOut}
         onToggleFit={() => setFitMode((f) => !f)}
         onOpenShare={() => setShareModalOpen(true)}
-        onDownloadPdf={() => {
-          setIsExporting(null);
-        }}
-        onDownloadPng={() => {
-          setIsExporting(null);
-        }}
-        onPrint={() => window.print()}
+        onDownloadPdf={() => handleExport('pdf')}
+        onDownloadPng={() => handleExport('png')}
+        onPrint={handlePrint}
         isExporting={isExporting}
       />
 
