@@ -1,11 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import type { AnnotationState, ArticleData, LayoutSettings } from './types/newspaper';
+import type {
+  Annotation,
+  AnnotationState,
+  ArticleData,
+  LayoutSettings,
+  ReaderId,
+} from './types/newspaper';
 import { createDefaultSettings } from './data/presets';
-import { createDefaultAnnotationState } from './utils/annotations';
+import {
+  createDefaultAnnotationState,
+  extractSelectionAnchor,
+} from './utils/annotations';
 import { paginateArticle, type PaginatedPage } from './utils/paginator';
 import { TopBar } from './components/TopBar';
 import { ControlSidebar } from './components/ControlSidebar';
 import { NewspaperPreview } from './components/NewspaperPreview';
+import { AnnotationPanel } from './components/AnnotationPanel';
+import {
+  AnnotationPopover,
+  type PopoverDraft,
+} from './components/AnnotationPopover';
 
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -24,6 +38,7 @@ export default function App() {
   const [zoom, setZoom] = useState(0.75);
   const [fitMode, setFitMode] = useState(true);
   const [isExporting, setIsExporting] = useState<'pdf' | 'png' | null>(null);
+  const [popoverDraft, setPopoverDraft] = useState<PopoverDraft | null>(null);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,6 +134,107 @@ export default function App() {
     setZoom((z) => Math.max(0.25, Number((z - 0.1).toFixed(2))));
   };
 
+  const handleTextSelected = () => {
+    if (!article) return;
+    const anchor = extractSelectionAnchor();
+    if (!anchor) return;
+    setPopoverDraft({
+      mode: 'create',
+      blockId: anchor.blockId,
+      startOffset: anchor.startOffset,
+      endOffset: anchor.endOffset,
+      quote: anchor.quote,
+      rect: {
+        top: anchor.rect.top,
+        left: anchor.rect.left,
+        width: anchor.rect.width,
+        bottom: anchor.rect.bottom,
+      },
+    });
+  };
+
+  const handleHighlightClick = (annotationIds: string[], rect: DOMRect) => {
+    const matched = annotations.items.filter((a) => annotationIds.includes(a.id));
+    if (matched.length === 0) return;
+    setPopoverDraft({
+      mode: 'edit',
+      annotations: matched,
+      rect: {
+        top: rect.top,
+        left: rect.left,
+        width: rect.width,
+        bottom: rect.bottom,
+      },
+    });
+  };
+
+  const handleCreateAnnotation = (payload: {
+    readerId: ReaderId;
+    blockId: string;
+    startOffset: number;
+    endOffset: number;
+    quote: string;
+    note: string;
+  }) => {
+    const now = new Date().toISOString();
+    const id =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `ann-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    const created: Annotation = {
+      id,
+      readerId: payload.readerId,
+      blockId: payload.blockId,
+      startOffset: payload.startOffset,
+      endOffset: payload.endOffset,
+      quote: payload.quote,
+      note: payload.note,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    setAnnotations((prev) => ({
+      ...prev,
+      includeInExport: true,
+      items: [...prev.items, created],
+    }));
+    window.getSelection()?.removeAllRanges();
+    setPopoverDraft(null);
+  };
+
+  const handleUpdateAnnotation = (id: string, note: string) => {
+    const now = new Date().toISOString();
+    setAnnotations((prev) => ({
+      ...prev,
+      items: prev.items.map((item) =>
+        item.id === id ? { ...item, note, updatedAt: now } : item
+      ),
+    }));
+    setPopoverDraft((prev) =>
+      prev?.mode === 'edit'
+        ? {
+            ...prev,
+            annotations: prev.annotations.map((a) =>
+              a.id === id ? { ...a, note, updatedAt: now } : a
+            ),
+          }
+        : prev
+    );
+  };
+
+  const handleDeleteAnnotation = (id: string) => {
+    setAnnotations((prev) => ({
+      ...prev,
+      items: prev.items.filter((item) => item.id !== id),
+    }));
+    setPopoverDraft((prev) => {
+      if (prev?.mode !== 'edit') return prev;
+      const remaining = prev.annotations.filter((a) => a.id !== id);
+      return remaining.length > 0 ? { ...prev, annotations: remaining } : null;
+    });
+  };
+
   return (
     <div className="app-shell h-screen w-screen flex flex-col overflow-hidden bg-neutral-100">
       <TopBar
@@ -151,7 +267,13 @@ export default function App() {
           settings={settings}
           onChange={setSettings}
           isOpen={sidebarOpen}
-        />
+        >
+          <AnnotationPanel
+            state={annotations}
+            onChange={setAnnotations}
+            hasArticle={Boolean(article)}
+          />
+        </ControlSidebar>
 
         <NewspaperPreview
           article={article}
@@ -167,10 +289,23 @@ export default function App() {
           zoom={zoom}
           fitMode={fitMode}
           onFitZoomComputed={handleFitZoom}
-          onTextSelected={() => {}}
-          onHighlightClick={() => {}}
+          onTextSelected={handleTextSelected}
+          onHighlightClick={handleHighlightClick}
         />
       </div>
+
+      <AnnotationPopover
+        draft={popoverDraft}
+        activeReaderId={annotations.activeReaderId}
+        readers={annotations.readers}
+        onSwitchReader={(rid) =>
+          setAnnotations((prev) => ({ ...prev, activeReaderId: rid }))
+        }
+        onCreate={handleCreateAnnotation}
+        onUpdate={handleUpdateAnnotation}
+        onDelete={handleDeleteAnnotation}
+        onClose={() => setPopoverDraft(null)}
+      />
     </div>
   );
 }
