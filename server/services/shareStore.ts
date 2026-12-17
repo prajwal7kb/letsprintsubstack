@@ -23,9 +23,6 @@ export async function saveShareBundle(
     exportedAt: new Date().toISOString(),
     article: bundle.article,
     settings: bundle.settings,
-    readers: bundle.readers,
-    readersNote: bundle.readersNote,
-    annotations: Array.isArray(bundle.annotations) ? bundle.annotations : [],
   };
 
   const filePath = path.join(config.shareDataDir, `${id}.json`);
@@ -40,11 +37,20 @@ export async function getShareBundle(id: string): Promise<ShareBundle | null> {
   const filePath = path.join(config.shareDataDir, `${id}.json`);
   try {
     const raw = await fs.readFile(filePath, 'utf8');
-    const parsed = JSON.parse(raw) as ShareBundle;
+    const parsed = JSON.parse(raw) as Partial<ShareBundle>;
     if (!parsed || !parsed.article || !parsed.settings) {
       return null;
     }
-    return parsed;
+    return {
+      version: 1,
+      id: typeof parsed.id === 'string' ? parsed.id : id,
+      exportedAt:
+        typeof parsed.exportedAt === 'string'
+          ? parsed.exportedAt
+          : new Date().toISOString(),
+      article: parsed.article,
+      settings: parsed.settings,
+    };
   } catch {
     return null;
   }
