@@ -13,14 +13,12 @@ export type Orientation = 'portrait' | 'landscape';
 export type ColumnRuleStyle = 'solid' | 'dashed' | 'dotted' | 'double';
 export type TextAlignMode = 'justify' | 'left';
 export type ImageWidthMode = 'column' | 'full';
-export type AnnotationDisplayMode = 'margin' | 'footnotes';
-export type ReaderId = 'prajwal' | 'nafisa';
 
 export interface ArticleBlock {
   id: string;
   type: 'paragraph' | 'heading' | 'blockquote' | 'list' | 'figure' | 'hr' | 'footnotes';
-  level?: number; // for headings (2..6)
-  ordered?: boolean; // for lists
+  level?: number;
+  ordered?: boolean;
   html: string;
   text: string;
   imageSrc?: string;
@@ -109,47 +107,23 @@ export interface LayoutSettings {
   };
 }
 
+export interface PresetStyleSettings {
+  columns: number;
+  columnGap: number;
+  columnRule: LayoutSettings['columnRule'];
+  fonts: LayoutSettings['fonts'];
+  typography: LayoutSettings['typography'];
+  colors: LayoutSettings['colors'];
+  images: LayoutSettings['images'];
+  toggles?: Partial<Pick<LayoutSettings['toggles'], 'dropCap' | 'pullQuotes' | 'hyphenation'>>;
+}
+
 export interface PresetDefinition {
   id: string;
   name: string;
   description: string;
   isCustom?: boolean;
-  settings: Omit<LayoutSettings, 'presetId' | 'masthead'> & {
-    mastheadOverrides?: Partial<MastheadConfig>;
-  };
-}
-
-export interface ReaderProfile {
-  id: ReaderId;
-  name: string;
-  color: string;
-}
-
-export interface Annotation {
-  id: string;
-  readerId: ReaderId;
-  blockId: string;
-  startOffset: number;
-  endOffset: number;
-  quote: string;
-  note: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ReadersNote {
-  enabled: boolean;
-  authorId: ReaderId;
-  text: string;
-}
-
-export interface AnnotationState {
-  activeReaderId: ReaderId;
-  displayMode: AnnotationDisplayMode;
-  includeInExport: boolean;
-  readers: Record<ReaderId, ReaderProfile>;
-  readersNote: ReadersNote;
-  items: Annotation[];
+  settings: PresetStyleSettings;
 }
 
 export interface ShareBundle {
@@ -158,7 +132,4 @@ export interface ShareBundle {
   exportedAt: string;
   article: ArticleData;
   settings: LayoutSettings;
-  readers: Record<ReaderId, ReaderProfile>;
-  readersNote: ReadersNote;
-  annotations: Annotation[];
 }

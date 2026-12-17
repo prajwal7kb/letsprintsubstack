@@ -1,24 +1,18 @@
 import type {
-  AnnotationState,
   ArticleData,
   LayoutSettings,
   ShareBundle,
 } from '../types/newspaper';
-import { mergeAnnotations, type MergeAnnotationsResult } from './annotations';
 
 export function buildShareBundle(
   article: ArticleData,
-  settings: LayoutSettings,
-  annotations: AnnotationState
+  settings: LayoutSettings
 ): ShareBundle {
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
     article,
     settings,
-    readers: annotations.readers,
-    readersNote: annotations.readersNote,
-    annotations: annotations.items,
   };
 }
 
@@ -58,7 +52,7 @@ export async function fetchShareByIdOrUrl(input: string): Promise<ShareBundle> {
   if (!res.ok) {
     throw new Error(data?.error || 'Share link not found');
   }
-  return data.bundle as ShareBundle;
+  return normalizeShareBundle(data.bundle);
 }
 
 export function downloadShareJson(bundle: ShareBundle): void {
@@ -79,41 +73,24 @@ export function downloadShareJson(bundle: ShareBundle): void {
   URL.revokeObjectURL(url);
 }
 
-export function parseShareBundleJson(rawText: string): ShareBundle {
-  const parsed = JSON.parse(rawText) as ShareBundle;
-  if (!parsed || typeof parsed !== 'object' || !parsed.article || !parsed.settings) {
+export function normalizeShareBundle(raw: unknown): ShareBundle {
+  const obj = raw as Partial<ShareBundle> | null;
+  if (!obj || typeof obj !== 'object' || !obj.article || !obj.settings) {
     throw new Error('This file is not a valid letsprintsubstack share bundle.');
   }
-  return parsed;
+  return {
+    version: 1,
+    id: typeof obj.id === 'string' ? obj.id : undefined,
+    exportedAt:
+      typeof obj.exportedAt === 'string'
+        ? obj.exportedAt
+        : new Date().toISOString(),
+    article: obj.article,
+    settings: obj.settings,
+  };
 }
 
-export function mergeShareAnnotationsIntoState(
-  current: AnnotationState,
-  incoming: ShareBundle
-): {
-  nextState: AnnotationState;
-  stats: MergeAnnotationsResult;
-} {
-  const stats = mergeAnnotations(current.items, incoming.annotations || []);
-  const nextReadersNote =
-    current.readersNote.enabled && current.readersNote.text.trim()
-      ? current.readersNote
-      : incoming.readersNote || current.readersNote;
-
-  const otherReader = current.activeReaderId === 'prajwal' ? 'nafisa' : 'prajwal';
-  return {
-    nextState: {
-      ...current,
-      readers: {
-        ...current.readers,
-        [otherReader]: {
-          ...current.readers[otherReader],
-          ...(incoming.readers?.[otherReader] || {}),
-        },
-      },
-      readersNote: nextReadersNote,
-      items: stats.merged,
-    },
-    stats,
-  };
+export function parseShareBundleJson(rawText: string): ShareBundle {
+  const parsed = JSON.parse(rawText);
+  return normalizeShareBundle(parsed);
 }

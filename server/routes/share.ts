@@ -5,8 +5,8 @@ export const shareRouter = Router();
 
 shareRouter.post('/shares', async (req, res) => {
   try {
-    const { article, settings, readers, readersNote, annotations } = req.body || {};
-    if (!article || !article.title || !settings || !readers) {
+    const { article, settings } = req.body || {};
+    if (!article || !article.title || !settings) {
       res.status(400).json({ error: 'Missing required share bundle fields.' });
       return;
     }
@@ -14,9 +14,6 @@ shareRouter.post('/shares', async (req, res) => {
     const result = await saveShareBundle({
       article,
       settings,
-      readers,
-      readersNote: readersNote || { enabled: false, authorId: 'prajwal', text: '' },
-      annotations: Array.isArray(annotations) ? annotations : [],
     });
 
     res.status(201).json({ id: result.id, bundle: result.bundle });
