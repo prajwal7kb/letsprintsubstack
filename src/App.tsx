@@ -4,9 +4,11 @@ import { createDefaultSettings } from './data/presets';
 import { createDefaultAnnotationState } from './utils/annotations';
 import { paginateArticle, type PaginatedPage } from './utils/paginator';
 import { TopBar } from './components/TopBar';
+import { ControlSidebar } from './components/ControlSidebar';
 import { NewspaperPreview } from './components/NewspaperPreview';
 
 export default function App() {
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [urlInput, setUrlInput] = useState('');
   const [article, setArticle] = useState<ArticleData | null>(null);
   const [settings, setSettings] = useState<LayoutSettings>(() => createDefaultSettings());
@@ -120,6 +122,8 @@ export default function App() {
   return (
     <div className="app-shell h-screen w-screen flex flex-col overflow-hidden bg-neutral-100">
       <TopBar
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((s) => !s)}
         urlInput={urlInput}
         onUrlChange={setUrlInput}
         onGenerate={handleGenerate}
@@ -143,30 +147,11 @@ export default function App() {
       />
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        <aside className="no-print w-72 shrink-0 border-r border-neutral-200 bg-white p-4 overflow-y-auto text-sm text-neutral-600">
-          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">
-            Broadsheet Studio
-          </div>
-          <p className="text-xs leading-relaxed text-neutral-500">
-            Full presets, paper, column, typography, and annotation controls arrive in the next
-            steps.
-          </p>
-          <div className="mt-4 pt-4 border-t border-neutral-200 space-y-2">
-            <label className="block text-xs font-medium text-neutral-700">
-              Columns ({settings.columns})
-            </label>
-            <input
-              type="range"
-              min={1}
-              max={6}
-              value={settings.columns}
-              onChange={(e) =>
-                setSettings((s) => ({ ...s, columns: Number(e.target.value) }))
-              }
-              className="w-full"
-            />
-          </div>
-        </aside>
+        <ControlSidebar
+          settings={settings}
+          onChange={setSettings}
+          isOpen={sidebarOpen}
+        />
 
         <NewspaperPreview
           article={article}
